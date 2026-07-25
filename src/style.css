@@ -1,0 +1,303 @@
+:root {
+  /* Written by main.ts on boot and on resize. */
+  --dome-size: 440px;
+  --dome-radius: 220px;
+
+  /* Driven by the palette, or by the uploaded photo's sampled luminance, so
+     the chrome stays legible over anything. */
+  --ui-fg: #f5f5f7;
+  --ui-fg-dim: rgb(245 245 247 / 62%);
+  --ui-panel: rgb(255 255 255 / 10%);
+  --ui-panel-hover: rgb(255 255 255 / 16%);
+  --ui-edge: rgb(255 255 255 / 20%);
+  --ui-shadow: rgb(0 0 0 / 28%);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #101018;
+  font-family: Inter, system-ui, sans-serif;
+  font-weight: 200;
+  color: var(--ui-fg);
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+}
+
+/* ── Scene ─────────────────────────────────────────────────────── */
+
+#root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Decoder only — never rendered. #sky composites the image itself, so the
+   cover-fitting that used to live here is done in canvas coordinates instead. */
+#photo {
+  display: none;
+}
+
+/* With no photo this is stretched from a small backing store, so the browser's
+   smooth upscale is what makes the blobs soft. With one it's sized to the
+   viewport. Never set image-rendering. */
+#sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Centered with left/top, NOT translate(-50%, -50%): both the library's drag
+   handler and motion.ts overwrite `transform` wholesale, so any centering
+   baked into it would be clobbered on the first drag. */
+#dome {
+  position: absolute;
+  left: calc(50% - var(--dome-radius));
+  top: calc(50% - var(--dome-radius));
+  width: var(--dome-size);
+  height: var(--dome-size);
+  border-radius: 50%;
+  cursor: grab;
+}
+
+#dome.dragging {
+  cursor: grabbing;
+}
+
+/* ── Chrome ────────────────────────────────────────────────────── */
+
+#ui {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  transition:
+    opacity 800ms cubic-bezier(0.4, 0, 0.2, 1),
+    filter 800ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Fades away when left alone, so a finished image is unobstructed. Any pointer
+   movement brings it back, so the buttons are never needed while hidden --
+   and an invisible button must not stay clickable. */
+#ui.idle {
+  opacity: 0;
+  filter: blur(2px);
+}
+
+#ui.idle .btn {
+  pointer-events: none;
+}
+
+/* The light/dark theme flips on a luminance threshold, so ease the color change
+   or a slow palette drift would snap it. Scoped to the text elements rather
+   than `#ui *`, which would out-specify .btn and kill its hover transition.
+   #brand is absent on purpose — it's pinned to white and never re-themed. */
+#tip,
+.empty-title,
+.empty-sub {
+  transition: color 700ms ease;
+}
+
+/* Bare type, pinned to white rather than following the light/dark theme. The
+   soft shadow is what carries it: with no panel behind it, white would otherwise
+   disappear into a pale photo. It's imperceptible over dark backgrounds. */
+#brand {
+  position: absolute;
+  top: 30px;
+  left: 34px;
+  font-size: 15px;
+  font-weight: 300;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 45%);
+}
+
+#empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + var(--dome-radius) + 52px);
+  text-align: center;
+  transition: opacity 600ms ease;
+}
+
+#empty.hidden {
+  opacity: 0;
+}
+
+.empty-title {
+  font-size: 17px;
+  font-weight: 200;
+  letter-spacing: 0.05em;
+}
+
+.empty-sub {
+  margin-top: 7px;
+  font-size: 12px;
+  font-weight: 300;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ui-fg-dim);
+}
+
+#bar {
+  position: absolute;
+  bottom: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+}
+
+#tip {
+  position: absolute;
+  bottom: 22px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ui-fg-dim);
+  opacity: 0.7;
+}
+
+/* Frosted with backdrop-filter rather than a real WebGL glass element. A
+   second glass element would mean another shader pass every frame, and the
+   dome needs that budget to stay smooth while it's being thrown. */
+.btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--ui-edge);
+  border-radius: 999px;
+  background: var(--ui-panel);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  color: var(--ui-fg);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 300;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow:
+    0 8px 30px var(--ui-shadow),
+    inset 0 1px 0 rgb(255 255 255 / 22%);
+  transition:
+    background 240ms ease,
+    transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 240ms ease,
+    border-color 240ms ease,
+    color 700ms ease;
+}
+
+.btn:hover {
+  background: var(--ui-panel-hover);
+  border-color: rgb(255 255 255 / 34%);
+  transform: translateY(-2px);
+  box-shadow:
+    0 14px 40px var(--ui-shadow),
+    inset 0 1px 0 rgb(255 255 255 / 30%);
+}
+
+.btn:active {
+  transform: translateY(0) scale(0.975);
+  transition-duration: 90ms;
+}
+
+.btn:focus-visible {
+  outline: none;
+  border-color: rgb(255 255 255 / 70%);
+  box-shadow:
+    0 0 0 3px rgb(255 255 255 / 18%),
+    0 8px 30px var(--ui-shadow);
+}
+
+.btn-primary {
+  padding: 0 24px;
+}
+
+.btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+/* Invisible until a file is actually dragged over the window: a soft inset
+   glow rather than a dashed box, to stay in keeping with everything else. */
+#drop-hint {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 300ms ease;
+  pointer-events: none;
+  box-shadow: inset 0 0 130px 24px rgb(255 255 255 / 20%);
+}
+
+#drop-hint.visible {
+  opacity: 1;
+}
+
+#fps {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  z-index: 10;
+  font-size: 11px;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  color: var(--ui-fg-dim);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+@media (max-width: 560px) {
+  #brand {
+    top: 22px;
+    left: 22px;
+  }
+
+  #bar {
+    bottom: 38px;
+  }
+
+  .empty-title {
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ui,
+  #empty,
+  .btn,
+  #drop-hint {
+    transition-duration: 1ms;
+  }
+
+  .btn:hover,
+  .btn:active {
+    transform: none;
+  }
+}

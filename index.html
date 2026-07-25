@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lumen</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!--
+      Only the scene lives in #root, and only as direct children: the library's
+      compositor walks root's immediate children and gives canvas/img/video a
+      fast drawImage path that skips html-to-image entirely.
+
+      #sky is the entire scene, and the only layer the lens samples: an opaque
+      generated background when empty, or the uploaded photo with a wash over it
+      when one is loaded. Keeping it to a single child is a deliberate
+      performance decision — see src/sky.ts.
+
+      #dome is deliberately empty. A glass element's own DOM content is painted
+      flat over the shader output rather than refracted, so there is nothing to
+      gain by putting anything inside it.
+    -->
+    <div id="root">
+      <canvas id="sky"></canvas>
+      <div id="dome" class="glass"></div>
+    </div>
+
+    <!--
+      Never displayed, and outside #root on purpose: this is only a decoder.
+      Setting .src and awaiting decode() gives #sky a drawable source with known
+      natural dimensions. Left inside #root, the library would re-resolve its
+      computed style and rescale it from the full-size source on every frame the
+      lens moved — for a layer already baked into the canvas.
+    -->
+    <img id="photo" alt="" hidden />
+
+    <!--
+      All chrome lives OUTSIDE #root on purpose. Anything inside would be
+      rasterized through html-to-image every time it changed, and re-captured
+      whenever the lens passed over it. Out here it costs the shader nothing,
+      which keeps the whole frame budget for the dome. These panels use CSS
+      backdrop-filter for their frosted look instead.
+    -->
+    <div id="ui">
+      <div id="brand">Lumen</div>
+
+      <div id="empty">
+        <p class="empty-title">Drop an image anywhere</p>
+        <p class="empty-sub">or paste from your clipboard</p>
+      </div>
+
+      <div id="bar">
+        <button id="pick" type="button" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v2.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V15"
+            />
+          </svg>
+          <span>Choose image</span>
+        </button>
+        <button id="clear" type="button" class="btn" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+          <span>Clear</span>
+        </button>
+      </div>
+
+      <div id="tip">Drag the lens &middot; throw it &middot; it finds its way back</div>
+    </div>
+
+    <input id="file" type="file" accept="image/*" hidden />
+    <div id="drop-hint"></div>
+    <div id="fps" hidden></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
