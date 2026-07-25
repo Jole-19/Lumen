@@ -4,6 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Lumen</title>
+    <meta
+      name="description"
+      content="An ambient full-screen photo viewer. Inspect your image through a floating dome of WebGL liquid glass that you can grab, throw, and bounce off the edges."
+    />
+    <!-- Matches the icon's backdrop, so mobile browser chrome blends into the scene. -->
+    <meta name="theme-color" content="#0b0b0e" />
+
+    <!-- 32px is what the tab actually renders; the 512 is only referenced so a
+         manifest or install prompt has something to scale from later. Serving
+         the large one to every visitor for a 16px tab would be wasteful. -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
